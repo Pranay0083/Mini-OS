@@ -32,7 +32,9 @@ run: all
 	./$(TARGET)
 
 # Tests
-test: test_memory test_math test_string test_shell
+TESTS = test_memory test_math test_string test_shell test_vfs test_scheduler test_dispatch
+
+test: $(TESTS)
 	@echo ""
 	@echo "Running all tests..."
 	@echo ""
@@ -43,6 +45,12 @@ test: test_memory test_math test_string test_shell
 	@./test_string
 	@echo ""
 	@./test_shell
+	@echo ""
+	@./test_vfs
+	@echo ""
+	@./test_scheduler
+	@echo ""
+	@./test_dispatch
 	@echo ""
 	@echo "All tests completed."
 
@@ -58,5 +66,14 @@ test_string: tests/test_string.c src/string.c
 test_shell: tests/test_shell.c src/memory.c src/math.c src/string.c src/screen.c
 	$(CC) $(CFLAGS) -o $@ $^
 
+test_vfs: tests/test_vfs.c src/vfs.c src/memory.c src/string.c src/screen.c | tests/test_util.h
+	$(CC) $(CFLAGS) -o $@ $^
+
+test_scheduler: tests/test_scheduler.c src/scheduler.c src/string.c src/screen.c | tests/test_util.h
+	$(CC) $(CFLAGS) -o $@ $^
+
+test_dispatch: tests/test_dispatch.c $(filter-out src/main.c,$(SRC)) | tests/test_util.h
+	$(CC) $(CFLAGS) -o $@ $^
+
 clean:
-	rm -f $(TARGET) test_memory test_math test_string test_shell
+	rm -f $(TARGET) $(TESTS)

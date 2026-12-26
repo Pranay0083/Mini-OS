@@ -9,6 +9,9 @@ test_memory
 test_math
 test_string
 test_shell
+test_vfs
+test_scheduler
+test_dispatch
 test_runner
 *.dSYM/
 *.out
