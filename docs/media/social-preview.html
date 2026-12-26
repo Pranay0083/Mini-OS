@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<!-- Source for social-preview.png (1280x640). Re-render with Playwright:
+     page.setViewportSize({width:1280,height:640}); page.screenshot({path:'social-preview.png'}) -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mini-OS social preview</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1280px; height: 640px; }
+  body {
+    background: #0d1117;
+    color: #e6edf3;
+    font-family: Menlo, "SF Mono", "DejaVu Sans Mono", monospace;
+    display: grid;
+    grid-template-columns: 560px 1fr;
+    gap: 48px;
+    padding: 72px 72px 72px 80px;
+    background-image: radial-gradient(circle at 18% 30%, #16233a 0%, #0d1117 55%);
+  }
+  .left { display: flex; flex-direction: column; justify-content: center; }
+  .prompt { color: #3fb950; font-size: 30px; margin-bottom: 18px; }
+  h1 { font-size: 104px; line-height: 1; letter-spacing: -3px; font-weight: 700; }
+  h1 .cursor { display: inline-block; width: 46px; height: 88px; background: #3fb950;
+               margin-left: 10px; vertical-align: -6px; }
+  .tag { margin-top: 28px; font-size: 30px; line-height: 1.35; color: #c9d1d9; }
+  .chips { margin-top: 36px; display: flex; flex-wrap: wrap; gap: 12px; }
+  .chip { font-size: 20px; padding: 8px 14px; border: 1px solid #30363d; border-radius: 8px;
+          color: #8b949e; background: #161b22; }
+  .term { align-self: center; background: #010409; border: 1px solid #30363d;
+          border-radius: 14px; overflow: hidden; box-shadow: 0 30px 80px rgba(0,0,0,.55); }
+  .bar { height: 40px; background: #161b22; display: flex; align-items: center; gap: 9px; padding: 0 16px; }
+  .dot { width: 14px; height: 14px; border-radius: 50%; }
+  .body { padding: 22px 26px 26px; font-size: 21px; line-height: 1.55; white-space: pre; color: #c9d1d9; }
+  .p { color: #3fb950; }
+  .c { color: #e6edf3; }
+  .dim { color: #8b949e; }
+</style>
+</head>
+<body>
+  <div class="left">
+    <div class="prompt">$ make run</div>
+    <h1>Mini-OS<span class="cursor"></span></h1>
+    <p class="tag">A simulated command-line OS written from scratch in C.</p>
+    <div class="chips">
+      <span class="chip">shell</span>
+      <span class="chip">in-memory file system</span>
+      <span class="chip">heap allocator</span>
+      <span class="chip">task table</span>
+      <span class="chip">C99</span>
+    </div>
+  </div>
+  <div class="term">
+    <div class="bar">
+      <span class="dot" style="background:#ff5f56"></span>
+      <span class="dot" style="background:#ffbd2e"></span>
+      <span class="dot" style="background:#27c93f"></span>
+    </div>
+<div class="body"><span class="p">mini-os:/$</span> <span class="c">write notes.txt hi</span>
+Written 2 bytes to 'notes.txt'
+<span class="p">mini-os:/$</span> <span class="c">ls</span>
+  notes.txt  2 B
+1 file(s)
+<span class="p">mini-os:/$</span> <span class="c">starttask</span>
+Started task ID: 1
+[Tasks running in background]
+<span class="p">mini-os:/$</span> <span class="c">tasks</span>
+Task ID: 1 | elapsed time (s): 3
+<span class="p">mini-os:/$</span> <span class="c">calc 6 * 7</span>
+Result: 42
+<span class="p">mini-os:/$</span> <span class="dim">_</span></div>
+  </div>
+</body>
+</html>

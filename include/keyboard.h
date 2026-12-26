@@ -29,7 +29,7 @@ void kb_restore(void);
 /* Non-blocking key read */
 int kb_key_pressed(void);
 
-/* Blocking line input */
+/* Blocking line input: returns the line length, or -1 at end of input */
 int kb_read_line(char *buf, int max_len);
 
 #endif /* KEYBOARD_H */

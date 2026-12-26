@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    name: ${{ matrix.os }} (${{ matrix.cc }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            cc: gcc
+          - os: macos-latest
+            cc: clang
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Compiler version
+        run: ${{ matrix.cc }} --version
+
+      # The Makefile builds with -Wall -Wextra -Werror, so any warning is
+      # printed in this log and fails the job.
+      - name: Build
+        run: make CC=${{ matrix.cc }}
+
+      - name: Test
+        run: make CC=${{ matrix.cc }} test
+
+      # Boot the shell and run a few commands. There is no `exit`: the shell
+      # must stop by itself at end of input. perl's alarm fails the job if
+      # it hangs instead.
+      - name: Smoke test
+        run: |
+          printf 'write a.txt hello\nls\nread a.txt\ncalc 6 * 7\n' \
+            | perl -e 'alarm 10; exec @ARGV' ./mini_os | tee smoke.log
+          grep -q 'Result: 42' smoke.log
+          grep -q 'Shutting down' smoke.log
+
+      # Optimised build with _FORTIFY_SOURCE, which enables extra warnings
+      # (for example ignored write() results) that -O0 builds don't show.
+      - name: Optimised build and test (-O2, _FORTIFY_SOURCE)
+        run: |
+          make clean
+          make CC=${{ matrix.cc }} CFLAGS="-Wall -Wextra -Werror -std=c99 -O2 -D_FORTIFY_SOURCE=2" all test

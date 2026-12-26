@@ -10,6 +10,7 @@
 
 #define MAX_TOKENS     16
 #define CMD_BUF_SIZE   256
+#define MAX_RUN_DEPTH  16   /* how deeply `run` scripts may call `run` */
 
 void shell_init(void);
 void shell_run(void);
