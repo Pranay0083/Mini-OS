@@ -12,7 +12,8 @@
 #    math.c     → Arithmetic engine
 # ══════════════════════════════════════════════════════════════════════
 
-CC = clang
+# cc is clang on macOS and gcc on most Linux systems; override with `make CC=gcc`.
+CC ?= cc
 CFLAGS = -Wall -Wextra -Werror -std=c99
 
 SRC = src/main.c src/shell.c src/memory.c src/math.c src/string.c src/screen.c src/keyboard.c src/vfs.c src/scheduler.c
@@ -20,10 +21,14 @@ LIB = src/memory.c src/math.c src/string.c src/screen.c src/keyboard.c
 
 TARGET = mini_os
 
-.PHONY: all test clean
+.PHONY: all run test clean
 
 all:
 	$(CC) $(CFLAGS) -o $(TARGET) $(SRC)
+
+# Build and start the shell in one step
+run: all
+	./$(TARGET)
 
 # Game (Track A)
 game:
