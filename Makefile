@@ -1,6 +1,6 @@
 # ══════════════════════════════════════════════════════════════════════
 #  Mini OS — Makefile
-#  Freestanding Systems Programming in C
+#  A simulated command-line OS in C (runs as a normal user program)
 #
 #  Structure:
 #    main.c     → Entry point (clean bootstrap)
@@ -10,6 +10,8 @@
 #    keyboard.c → Keyboard input handler
 #    screen.c   → Screen output layer (print, clear)
 #    math.c     → Arithmetic engine
+#    vfs.c      → In-memory file system
+#    scheduler.c→ Task table
 # ══════════════════════════════════════════════════════════════════════
 
 # cc is clang on macOS and gcc on most Linux systems; override with `make CC=gcc`.
@@ -17,7 +19,6 @@ CC ?= cc
 CFLAGS = -Wall -Wextra -Werror -std=c99
 
 SRC = src/main.c src/shell.c src/memory.c src/math.c src/string.c src/screen.c src/keyboard.c src/vfs.c src/scheduler.c
-LIB = src/memory.c src/math.c src/string.c src/screen.c src/keyboard.c
 
 TARGET = mini_os
 
@@ -29,10 +30,6 @@ all:
 # Build and start the shell in one step
 run: all
 	./$(TARGET)
-
-# Game (Track A)
-game:
-	$(CC) $(CFLAGS) -o mini_game src/game.c $(LIB)
 
 # Tests
 test: test_memory test_math test_string test_shell
@@ -62,4 +59,4 @@ test_shell: tests/test_shell.c src/memory.c src/math.c src/string.c src/screen.c
 	$(CC) $(CFLAGS) -o $@ $^
 
 clean:
-	rm -f $(TARGET) mini_game test_memory test_math test_string test_shell
+	rm -f $(TARGET) test_memory test_math test_string test_shell

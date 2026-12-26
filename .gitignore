@@ -10,7 +10,6 @@ test_math
 test_string
 test_shell
 test_runner
-mini_game
 *.dSYM/
 *.out
 
