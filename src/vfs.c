@@ -29,6 +29,13 @@ int vfs_create(const char *name)
       return -1;
     }
 
+    /* Names are stored in a fixed char[MAX_NAME_LEN]; a longer name would be
+       cut short, so later lookups by the full name would never match it. */
+    if (str_length(name) >= MAX_NAME_LEN) {
+      scr_println("Error: filename too long (max 31 characters)");
+      return -1;
+    }
+
     if (find_file(name) != -1) {
         return 0;
     }
