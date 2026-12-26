@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    name: ${{ matrix.os }} (${{ matrix.cc }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            cc: gcc
+          - os: macos-latest
+            cc: clang
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Compiler version
+        run: ${{ matrix.cc }} --version
+
+      # The Makefile builds with -Wall -Wextra -Werror, so any warning is
+      # printed in this log and fails the job.
+      - name: Build
+        run: make CC=${{ matrix.cc }}
+
+      - name: Test
+        run: make CC=${{ matrix.cc }} test
+
+      # Boot the shell, run a few commands, and exit. perl's alarm stops the
+      # job if the shell hangs instead of exiting.
+      - name: Smoke test
+        run: |
+          printf 'write a.txt hello\nls\nread a.txt\ncalc 6 * 7\nexit\n' \
+            | perl -e 'alarm 10; exec @ARGV' ./mini_os | tee smoke.log
+          grep -q 'Result: 42' smoke.log
+          grep -q 'Shutting down' smoke.log
