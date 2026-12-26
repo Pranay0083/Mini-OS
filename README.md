@@ -1,6 +1,22 @@
-# Mini OS — Freestanding Operating System in C
+# Mini OS
 
-A simulated command-line operating system built from scratch in C. Includes a shell, a virtual file system, and task scheduling — all using custom-built libraries with no standard library dependencies for core logic.
+A simulated command-line OS in C with a shell, an in-memory file system, a custom heap allocator and a task table.
+
+[![CI](https://github.com/Pranay0083/Mini-OS/actions/workflows/ci.yml/badge.svg)](https://github.com/Pranay0083/Mini-OS/actions/workflows/ci.yml)
+
+![Mini OS demo: creating, listing and reading files, starting and killing tasks, and printing the heap map](docs/media/demo.gif)
+
+Mini OS runs as an ordinary program in your terminal. Strings, arithmetic and memory allocation are written from scratch instead of using `<string.h>`, `<math.h>` and `malloc`: the contents of every file you create live in a 64 KiB block of "virtual RAM" managed by a first-fit allocator with block splitting and coalescing. The C library is still used for terminal input/output and the clock (see [Constraints](#constraints)).
+
+## Quick start
+
+Needs a C99 compiler (clang or gcc), `make`, and macOS or Linux (the keyboard layer uses POSIX `termios`).
+
+```bash
+git clone https://github.com/Pranay0083/Mini-OS.git
+cd Mini-OS
+make run        # build, then start the shell; type `help`, or `exit` to quit
+```
 
 ---
 
@@ -19,7 +35,7 @@ keyboard.c → string.c → shell.c → screen.c
 |-------|-----------|
 | Application | shell.c (REPL + dispatch), vfs.c (file system), scheduler.c (task manager) |
 | Libraries | memory.c, string.c, math.c, screen.c, keyboard.c |
-| Hardware Abstraction | stdio.h, stdlib.h, termios.h, fcntl.h, unistd.h |
+| Host interface (C library / POSIX) | stdio.h, stdlib.h, termios.h, fcntl.h, unistd.h, time.h |
 
 ---
 
@@ -40,9 +56,9 @@ keyboard.c → string.c → shell.c → screen.c
 | `read <name>` | Read file contents |
 | `rm <name>` | Delete file |
 | `run <name>` | Execute file as script |
-| `starttask` | Start background task |
-| `tasks` | List background tasks |
-| `kill <id>` | Kill a background task |
+| `starttask` | Add a task to the task table (up to 4) and record its start time |
+| `tasks` | List tasks with seconds elapsed since they started |
+| `kill <id>` | Remove a task from the table |
 | `exit` | Shut down Mini OS |
 
 ---
@@ -50,13 +66,16 @@ keyboard.c → string.c → shell.c → screen.c
 ## Building & Running
 
 ```bash
-make            # Build
+make            # Build ./mini_os
 ./mini_os       # Run
-make test       # Run all tests (125 tests)
-make clean      # Clean
+make run        # Build and run in one step
+make test       # Build and run the 4 test programs (125 checks)
+make clean      # Remove binaries
 ```
 
-### Demo
+The compiler defaults to `cc` (clang on macOS, usually gcc on Linux). Pick one with `make CC=gcc` or `make CC=clang`.
+
+### Example session
 
 ```
 $ ./mini_os
@@ -100,11 +119,13 @@ Shutting down...
 | Test Suite | Tests | Coverage |
 |-----------|-------|---------|
 | `test_memory.c` | 20 | Alloc, free, splitting, coalescing, stress, edge cases |
-| `test_math.c` | 28 | All arithmetic, AABB, distance, PRNG, clamp |
-| `test_string.c` | 39 | length, copy, compare, split, itoa, atoi, concat, reverse |
-| `test_shell.c` | 38 | Integration: tokenize → match → execute → output |
+| `test_math.c` | 28 | abs, min/max, clamp, div/mod, AABB, point-in-rect, distance, PRNG |
+| `test_string.c` | 39 | length, copy, compare, concat, itoa, atoi, starts_with, find, split, reverse |
+| `test_shell.c` | 38 | The libraries used together: tokenizing a command line, storing it on the heap, matching command names, printing |
 
-**All 125 tests pass with `-Wall -Wextra -Werror -std=c99`.**
+Each "test" is one assertion; every suite prints its own pass/fail count and exits non-zero on a failure. All 125 pass with `-Wall -Wextra -Werror -std=c99` on Apple clang 21 and GCC 13, and CI runs them on every push.
+
+Not covered yet: `test_shell.c` does not link `shell.c`, so the command dispatcher itself, the file system (`vfs.c`) and the task table (`scheduler.c`) have no automated tests. The CI workflow adds a smoke test that pipes a few commands into `./mini_os`.
 
 ---
 
@@ -116,7 +137,7 @@ Mini-OS/
 │   ├── main.c          # System bootstrap
 │   ├── shell.c         # REPL loop + command dispatch
 │   ├── vfs.c           # Virtual File System
-│   ├── scheduler.c     # Cooperative task scheduler
+│   ├── scheduler.c     # Task table (start, list, kill, elapsed time)
 │   ├── memory.c        # Virtual heap allocator
 │   ├── string.c        # String parser (no <string.h>)
 │   ├── keyboard.c      # Raw terminal input
@@ -129,6 +150,9 @@ Mini-OS/
 ├── tests/
 │   ├── test_memory.c, test_math.c
 │   ├── test_string.c, test_shell.c
+├── docs/media/         # Demo GIF, social preview and the scripts that make them
+├── project-report/     # Project report (LaTeX source and PDF)
+├── .github/workflows/  # CI
 ├── Makefile
 └── README.md
 ```
@@ -137,11 +161,18 @@ Mini-OS/
 
 ## Constraints
 
-- **No `<string.h>`** — custom `string.c`
-- **No `<math.h>`** — custom `math.c`
-- **No `malloc`/`free`** — custom `memory.c`
-- **`<stdio.h>`** only in screen.c (output) and memory.c (debug dump)
-- **C99 compliant** — builds with `-Wall -Wextra -Werror`
+- **No `<string.h>`**: custom `string.c`
+- **No `<math.h>`**: custom `math.c`
+- **No `malloc`/`free`**: custom `memory.c` manages a static 64 KiB array declared in `main.c`
+- **`shell.c`, `vfs.c`, `string.c` and `math.c` include only project headers.**
+- **The C library is used at the edges:**
+  - `screen.c`: `<stdio.h>` for output (`fputs`, `printf`, `fflush`)
+  - `memory.c`: `<stdio.h>` `printf` in `mem_dump()` (the `memmap` command)
+  - `keyboard.c`: `<termios.h>`, `<fcntl.h>`, `<unistd.h>` for raw terminal input, `<stdlib.h>` for `atexit()`
+  - `scheduler.c`: `<time.h>` for `time()`
+- **C99**: builds with `-Wall -Wextra -Werror -std=c99`
+
+It is a hosted program linked against libc, not a freestanding (`-ffreestanding`) kernel.
 
 ---
 
@@ -149,7 +180,10 @@ Mini-OS/
 
 - `alloc`/`free` tracks only the most recent allocation (single-slot demo)
 - `calc` uses integer arithmetic only
-- `run` limited to files with newline-separated commands
+- `run` executes newline-separated commands, but `write` cannot store a newline, so in practice a script holds one command
+- A script that runs itself (`write a run a`, then `run a`) recurses until the stack overflows and the program crashes
+- At the prompt the input loop polls `read()` without blocking (a busy-wait), so the idle shell uses CPU continuously; if stdin closes (for example a pipe without `exit`), it loops forever
+- The Makefile's `game` target refers to `src/game.c`, which is no longer in the repository
 - Terminal may need `reset` if program is killed abnormally
 
 ---
