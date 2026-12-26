@@ -2,8 +2,8 @@
 #include <termios.h>
 #include <fcntl.h>
 #include <unistd.h>
-#include <stdio.h>
 #include <stdlib.h>
+#include <errno.h>
 
 /* ── Module State ───────────────────────────────────────── */
 
@@ -75,6 +75,26 @@ int kb_key_pressed(void)
     return (int)ch;
 }
 
+/* ── Echo helper ──────────────────────────────────────── */
+
+/*
+ * Write all `len` bytes to stdout. write() may write fewer bytes than asked
+ * (a partial write) or be interrupted by a signal (EINTR), so loop until
+ * everything is out. On a real error, give up: echo is cosmetic.
+ */
+static void kb_echo(const char *s, size_t len)
+{
+    while (len > 0) {
+        ssize_t n = write(STDOUT_FILENO, s, len);
+        if (n < 0) {
+            if (errno == EINTR) continue;
+            return;
+        }
+        s   += n;
+        len -= (size_t)n;
+    }
+}
+
 /* ── Blocking line read ───────────────────────────────── */
 
 int kb_read_line(char *buf, int max_len)
@@ -94,7 +114,7 @@ int kb_read_line(char *buf, int max_len)
         /* ENTER */
         if (ch == '\n' || ch == '\r') {
             buf[pos] = '\0';
-            write(STDOUT_FILENO, "\n", 1);
+            kb_echo("\n", 1);
             break;
         }
 
@@ -102,7 +122,7 @@ int kb_read_line(char *buf, int max_len)
         if (ch == KEY_BACKSPACE || ch == 8) {
             if (pos > 0) {
                 pos--;
-                write(STDOUT_FILENO, "\b \b", 3);
+                kb_echo("\b \b", 3);
             }
             continue;
         }
@@ -113,7 +133,7 @@ int kb_read_line(char *buf, int max_len)
         /* Normal character */
         if (pos < max_len - 1) {
             buf[pos++] = (char)ch;
-            write(STDOUT_FILENO, &ch, 1);
+            kb_echo((const char *)&ch, 1);
         }
     }
 
