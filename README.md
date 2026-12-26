@@ -15,7 +15,7 @@ Needs a C99 compiler (clang or gcc), `make`, and macOS or Linux (the keyboard la
 ```bash
 git clone https://github.com/Pranay0083/Mini-OS.git
 cd Mini-OS
-make run        # build, then start the shell; type `help`, or `exit` to quit
+make run        # build, then start the shell; type `help`, and `exit` or Ctrl-D to quit
 ```
 
 ---
@@ -51,15 +51,15 @@ keyboard.c → string.c → shell.c → screen.c
 | `calc <a> <op> <b>` | Calculator (+, -, *, /, %) |
 | `memmap` | Show heap memory map |
 | `ls [-a]` | List files with sizes (-a for hidden files) |
-| `touch <name>` | Create empty file |
+| `touch <name>` | Create empty file (names up to 31 characters, 32 files max) |
 | `write <name> <text>` | Write to file (auto-creates if needed) |
 | `read <name>` | Read file contents |
 | `rm <name>` | Delete file |
-| `run <name>` | Execute file as script |
+| `run <name>` | Execute file as script (scripts may call `run` up to 16 levels deep) |
 | `starttask` | Add a task to the task table (up to 4) and record its start time |
 | `tasks` | List tasks with seconds elapsed since they started |
 | `kill <id>` | Remove a task from the table |
-| `exit` | Shut down Mini OS |
+| `exit` | Shut down Mini OS (Ctrl-D on an empty line or end of piped input does the same) |
 
 ---
 
@@ -69,7 +69,7 @@ keyboard.c → string.c → shell.c → screen.c
 make            # Build ./mini_os
 ./mini_os       # Run
 make run        # Build and run in one step
-make test       # Build and run the 4 test programs (125 checks)
+make test       # Build and run the 7 test programs (208 checks)
 make clean      # Remove binaries
 ```
 
@@ -122,10 +122,13 @@ Shutting down...
 | `test_math.c` | 28 | abs, min/max, clamp, div/mod, AABB, point-in-rect, distance, PRNG |
 | `test_string.c` | 39 | length, copy, compare, concat, itoa, atoi, starts_with, find, split, reverse |
 | `test_shell.c` | 38 | The libraries used together: tokenizing a command line, storing it on the heap, matching command names, printing |
+| `test_vfs.c` | 30 | create, write, read, list (incl. hidden files), delete, 32-file and 31-char name limits, out-of-memory writes, no heap leaks |
+| `test_scheduler.c` | 13 | start, list, kill, the 4-task limit, ID numbering, elapsed time |
+| `test_dispatch.c` | 40 | Every shell command through the real `shell_execute()`, the `run` depth limit, and `shell_run()` exiting at end of piped input |
 
-Each "test" is one assertion; every suite prints its own pass/fail count and exits non-zero on a failure. All 125 pass with `-Wall -Wextra -Werror -std=c99` on Apple clang 21 and GCC 13, and CI runs them on every push.
+Each "test" is one assertion; every suite prints its own pass/fail count and exits non-zero on a failure. All 208 pass with `-Wall -Wextra -Werror -std=c99` on Apple clang 21 and GCC 13, also at `-O2 -D_FORTIFY_SOURCE=2`, and CI runs them on every push. The command tests capture what each command prints by redirecting stdout into a temporary file (`dup2()`), shared through `tests/test_util.h`.
 
-Not covered yet: `test_shell.c` does not link `shell.c`, so the command dispatcher itself, the file system (`vfs.c`) and the task table (`scheduler.c`) have no automated tests. The CI workflow adds a smoke test that pipes a few commands into `./mini_os`.
+The interactive keyboard path (raw terminal mode, backspace, Ctrl-D) is not covered by automated tests; it was checked by hand in a pseudo-terminal.
 
 ---
 
@@ -148,8 +151,9 @@ Mini-OS/
 │   ├── keyboard.h, screen.h
 │   ├── vfs.h, scheduler.h
 ├── tests/
-│   ├── test_memory.c, test_math.c
-│   ├── test_string.c, test_shell.c
+│   ├── test_memory.c, test_math.c, test_string.c, test_shell.c
+│   ├── test_vfs.c, test_scheduler.c, test_dispatch.c
+│   └── test_util.h     # ASSERT + stdout capture for the newer suites
 ├── docs/media/         # Demo GIF, social preview and the scripts that make them
 ├── project-report/     # Project report (LaTeX source and PDF)
 ├── .github/workflows/  # CI
@@ -168,7 +172,7 @@ Mini-OS/
 - **The C library is used at the edges:**
   - `screen.c`: `<stdio.h>` for output (`fputs`, `printf`, `fflush`)
   - `memory.c`: `<stdio.h>` `printf` in `mem_dump()` (the `memmap` command)
-  - `keyboard.c`: `<termios.h>`, `<fcntl.h>`, `<unistd.h>` for raw terminal input, `<stdlib.h>` for `atexit()`
+  - `keyboard.c`: `<termios.h>`, `<fcntl.h>`, `<unistd.h>`, `<errno.h>` for raw terminal input, `<stdlib.h>` for `atexit()`
   - `scheduler.c`: `<time.h>` for `time()`
 - **C99**: builds with `-Wall -Wextra -Werror -std=c99`
 
@@ -181,9 +185,6 @@ It is a hosted program linked against libc, not a freestanding (`-ffreestanding`
 - `alloc`/`free` tracks only the most recent allocation (single-slot demo)
 - `calc` uses integer arithmetic only
 - `run` executes newline-separated commands, but `write` cannot store a newline, so in practice a script holds one command
-- A script that runs itself (`write a run a`, then `run a`) recurses until the stack overflows and the program crashes
-- At the prompt the input loop polls `read()` without blocking (a busy-wait), so the idle shell uses CPU continuously; if stdin closes (for example a pipe without `exit`), it loops forever
-- The Makefile's `game` target refers to `src/game.c`, which is no longer in the repository
 - Terminal may need `reset` if program is killed abnormally
 
 ---
