@@ -11,6 +11,11 @@
 
 static int shell_running = 1;
 
+/* How many `run` commands are currently executing inside each other.
+   Without a limit, a script that runs itself recurses until the stack
+   overflows and the process crashes. */
+static int run_depth = 0;
+
 /* ── Commands ────────────────────────────────────────── */
 
 static void cmd_help(void)
@@ -214,9 +219,16 @@ void shell_execute(char **tokens, int count)
     else if (str_compare(cmd, "run") == 0) {
         if (count < 2) {
             scr_println("Usage: run <filename>");
+        } else if (run_depth >= MAX_RUN_DEPTH) {
+            char limit[16];
+            str_itoa(MAX_RUN_DEPTH, limit, 16);
+            scr_print("Error: run nested too deeply (limit ");
+            scr_print(limit);
+            scr_println(")");
         } else {
             char *script = vfs_read(tokens[1]);
             if (script) {
+                run_depth++;
                 /* Copy script content — str_split modifies in place */
                 char line_buf[CMD_BUF_SIZE];
                 str_copy(line_buf, script, CMD_BUF_SIZE);
@@ -240,6 +252,7 @@ void shell_execute(char **tokens, int count)
                         shell_execute(cmd_tokens, cmd_count);
                     }
                 }
+                run_depth--;
             }
         }
     }
