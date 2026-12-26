@@ -293,7 +293,8 @@ void shell_run(void)
         scr_print("mini-os:/$ ");
 
         int len = kb_read_line(buffer, CMD_BUF_SIZE);
-        if (len <= 0) continue;
+        if (len < 0) break;          /* end of input: shut down cleanly */
+        if (len == 0) continue;
 
         int count = str_split(buffer, ' ', tokens, MAX_TOKENS);
         if (count <= 0) continue;
